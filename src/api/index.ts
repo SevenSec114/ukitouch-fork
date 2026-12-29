@@ -6,6 +6,7 @@ import { showToast } from "../components/Toast";
 import { nativeCall } from "./extensions";
 import { toDisposable } from "../core/types";
 import { useBack } from "../core/back";
+import { PromptProps } from "src/components/Prompt";
 
 export * from "./components";
 export { defineExtension } from "../extensions/registry";
@@ -40,6 +41,7 @@ export type { UsbDevice } from "../core/transport/usb";
 export type { Store } from "../core/utils/store";
 export type { ToastKind, ToastApi } from "../components/Toast";
 export type { ConfirmOptions, ConfirmFn } from "../components/Confirm";
+export type { PromptProps }
 export type { EditableFieldProps } from "../components/EditableField";
 export type { PinchTransform, PinchAreaProps } from "../components/PinchArea";
 export type { ButtonProps, ButtonVariant } from "../components/Button";
