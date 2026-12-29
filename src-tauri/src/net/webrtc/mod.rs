@@ -91,31 +91,27 @@ fn get_signaling(state: &Arc<NetState>, name: &str) -> Result<SignalingSender, S
 
 /// Set the ICE servers used for new peer connections.
 pub fn set_ice_servers(state: &Arc<NetState>, urls: Vec<String>) {
-    let servers = urls.into_iter().map(parse_ice_server).collect();
+    let servers = urls.into_iter().filter_map(parse_ice_server).collect();
     *state.webrtc.lock().unwrap().ice_servers.lock().unwrap() = servers;
 }
 
-fn parse_ice_server(raw: String) -> RTCIceServer {
-    let Some((scheme, rest)) = raw.split_once(':') else {
-        return RTCIceServer {
-            urls: vec![raw],
-            ..Default::default()
-        };
-    };
+fn parse_ice_server(raw: String) -> Option<RTCIceServer> {
+    let (scheme, rest) = raw.split_once(':')?;
 
     // stun:host:port
-    let Some((userinfo, authority)) = rest.rsplit_once('@') else {
-        return RTCIceServer {
+    if scheme.starts_with("stun") {
+        return Some(RTCIceServer {
             urls: vec![raw],
             ..Default::default()
-        };
-    };
+        });
+    }
 
     // turn:user:pass@host:port
-    let (username, credential) = userinfo.split_once(':').unwrap_or((userinfo, ""));
-    RTCIceServer {
+    let (userinfo, authority) = rest.rsplit_once('@')?;
+    let (username, credential) = userinfo.split_once(':')?;
+    Some(RTCIceServer {
         urls: vec![format!("{scheme}:{authority}")],
         username: username.to_owned(),
         credential: credential.to_owned(),
-    }
+    })
 }
