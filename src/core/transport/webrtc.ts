@@ -16,7 +16,7 @@ export const SERVER_CONFIG_KEY = "ukitouch.serverConfig";
 export interface ServerConfig {
   /** Full WebSocket URL of the signaling server. */
   signalingUrl: string;
-  /** ICE server URLs, e.g. ["stun:host:3478"]. */
+  /** ICE server URLs, e.g. ["stun:host:3478", "turn:user:pass@host:3478"]. */
   iceServers: string[];
 }
 

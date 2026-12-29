@@ -106,7 +106,7 @@ export default function ServerConfig() {
         <EditableField
           label="ICE Servers"
           value={serverConfig.iceServers.join(", ")}
-          placeholder="e.g. stun:host:3478"
+          placeholder="e.g. stun:host:3478, turn:user:pass@host:3478"
           onSave={updateIceServers}
         />
       </div>
