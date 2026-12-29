@@ -11,6 +11,7 @@ import { SectionHeader } from "../components/SectionHeader";
 import { PinchArea } from "../components/PinchArea";
 import { EditableField } from "../components/EditableField";
 import { Modal } from "../components/Modal";
+import { Prompt } from "../components/Prompt";
 
 /** UI components reusable by extensions. */
 export {
@@ -29,4 +30,5 @@ export {
   PinchArea,
   EditableField,
   Modal,
+  Prompt,
 };
