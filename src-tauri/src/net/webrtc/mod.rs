@@ -143,3 +143,64 @@ fn parse_ice_server(raw: &str) -> Result<RTCIceServer, &'static str> {
     }
     Ok(server)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parsed(raw: &str) -> Option<(String, String, String)> {
+        parse_ice_server(raw)
+            .ok()
+            .map(|s| (s.urls.join(","), s.username, s.credential))
+    }
+
+    #[test]
+    fn accepts_stun() {
+        assert_eq!(
+            parsed("stun:example.com:3478"),
+            Some(("stun:example.com:3478".into(), String::new(), String::new()))
+        );
+        assert_eq!(parsed("stun:example.com").unwrap().0, "stun:example.com");
+        assert_eq!(
+            parsed("stun:[2001:db8::1]:3478").unwrap().0,
+            "stun:[2001:db8::1]:3478"
+        );
+        assert_eq!(
+            parsed("stun:example.com?transport=udp").unwrap().0,
+            "stun:example.com"
+        );
+    }
+
+    #[test]
+    fn accepts_turn() {
+        assert_eq!(
+            parsed("turn:user:pass@example.com:3478"),
+            Some(("turn:example.com:3478".into(), "user".into(), "pass".into()))
+        );
+        assert_eq!(
+            parsed("turn:user:a:b@relay.example.com"),
+            Some(("turn:relay.example.com".into(), "user".into(), "a:b".into()))
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_servers() {
+        let cases = vec![
+            ("", "Invalid ICE url."),
+            ("example.com:3478", "Only `stun:` and `turn:` supported."),
+            (
+                "turns:relay.example.com",
+                "Only `stun:` and `turn:` supported.",
+            ),
+            ("stun:", "Invalid ICE url."),
+            ("stun:host:3478:extra", "Invalid ICE url."),
+            ("stun:2001:db8::1:3478", "Invalid ICE url."),
+            ("turn:user@host", "turn needs user:pass@host"),
+            ("turn::@host", "Invalid ICE url."),
+        ];
+        for (raw, reason) in cases {
+            let rejects = parse_ice_server(raw).err();
+            assert_eq!(rejects.as_deref(), Some(reason), "{raw:?}");
+        }
+    }
+}
