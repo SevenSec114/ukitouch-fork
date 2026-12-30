@@ -6,6 +6,7 @@ pub mod signaling;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use serde::Serialize;
 use serde_json::Value;
 use webrtc::peer_connection::RTCIceServer;
 
@@ -89,29 +90,56 @@ fn get_signaling(state: &Arc<NetState>, name: &str) -> Result<SignalingSender, S
         .ok_or("connection not found".into())
 }
 
-/// Set the ICE servers used for new peer connections.
-pub fn set_ice_servers(state: &Arc<NetState>, urls: Vec<String>) {
-    let servers = urls.into_iter().filter_map(parse_ice_server).collect();
-    *state.webrtc.lock().unwrap().ice_servers.lock().unwrap() = servers;
+/// An invalid ICE server reported to frontend.
+#[derive(Serialize)]
+pub struct IceReject {
+    pub entry: String,
+    pub reason: &'static str,
 }
 
-fn parse_ice_server(raw: String) -> Option<RTCIceServer> {
-    let (scheme, rest) = raw.split_once(':')?;
-
-    // stun:host:port
-    if scheme.starts_with("stun") {
-        return Some(RTCIceServer {
-            urls: vec![raw],
-            ..Default::default()
-        });
+/// Set the ICE servers used for new peer connections.
+pub fn set_ice_servers(state: &Arc<NetState>, urls: Vec<String>) -> Vec<IceReject> {
+    let mut servers = Vec::new();
+    let mut rejects = Vec::new();
+    for entry in urls {
+        match parse_ice_server(&entry) {
+            Ok(server) => servers.push(server),
+            Err(reason) => rejects.push(IceReject { entry, reason }),
+        }
     }
+    *state.webrtc.lock().unwrap().ice_servers.lock().unwrap() = servers;
+    rejects
+}
 
-    // turn:user:pass@host:port
-    let (userinfo, authority) = rest.rsplit_once('@')?;
-    let (username, credential) = userinfo.split_once(':')?;
-    Some(RTCIceServer {
-        urls: vec![format!("{scheme}:{authority}")],
-        username: username.to_owned(),
-        credential: credential.to_owned(),
-    })
+fn parse_ice_server(raw: &str) -> Result<RTCIceServer, &'static str> {
+    let Some((scheme, rest)) = raw.split_once(':') else {
+        return Err("Invalid ICE url.");
+    };
+
+    let server = match scheme {
+        // stun:host:port
+        "stun" => RTCIceServer {
+            urls: vec![format!("stun:{}", rest.split('?').next().unwrap())],
+            ..Default::default()
+        },
+        // turn:user:pass@host:port
+        "turn" => {
+            let (userinfo, authority) = rest
+                .rsplit_once('@')
+                .filter(|(u, _)| u.contains(':'))
+                .ok_or("turn needs user:pass@host")?;
+            let (username, credential) = userinfo.split_once(':').unwrap();
+            RTCIceServer {
+                urls: vec![format!("{scheme}:{authority}")],
+                username: username.to_owned(),
+                credential: credential.to_owned(),
+            }
+        }
+        _ => return Err("Only `stun:` and `turn:` supported."),
+    };
+
+    if server.urls().is_err() {
+        return Err("Invalid ICE url.");
+    }
+    Ok(server)
 }

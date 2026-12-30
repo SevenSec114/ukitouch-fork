@@ -171,6 +171,16 @@ function createSignaling(name: string): SignalingApi {
 /** Shared primary (uuid) signaling connection. */
 const signaling = createSignaling("primary");
 
+/** An ICE server entry the backend refused, with the reason it is unusable. */
+export interface IceReject {
+  entry: string;
+  reason: string;
+}
+
+export async function applyIceServers(iceServers: string[]): Promise<IceReject[]> {
+  return await invoke("net_configure", { iceServers });
+}
+
 /** Set ICE servers and connect the permanent signaling connection. */
 export async function startSignaling(): Promise<void> {
   await invoke("net_configure", { iceServers: serverConfig.iceServers });
